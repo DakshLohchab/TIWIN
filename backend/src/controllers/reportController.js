@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { Report } from "../models/Report.js";
-import { User } from "../models/User.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { HttpError } from "../utils/httpError.js";
+import { createReport as createReportRecord, getUserById } from "../services/supabaseDataService.js";
 
 export const createReportSchema = z.object({
   body: z.object({
@@ -14,10 +13,10 @@ export const createReportSchema = z.object({
 });
 
 export const createReport = asyncHandler(async (req, res) => {
-  const target = await User.findById(req.validated.body.targetUserId);
+  const target = await getUserById(req.validated.body.targetUserId);
   if (!target) throw new HttpError(404, "Reported user not found.");
 
-  const report = await Report.create({
+  const report = await createReportRecord({
     reporter: req.user._id,
     targetUser: target._id,
     targetMessage: req.validated.body.targetMessageId,

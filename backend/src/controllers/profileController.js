@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { User } from "../models/User.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { HttpError } from "../utils/httpError.js";
 import { assertMinimumAge } from "../services/authService.js";
 import { discoverProfiles } from "../services/matchingService.js";
 import { mockImageModeration, mockSelfieVerification } from "../services/moderationService.js";
+import { getUserById } from "../services/supabaseDataService.js";
 
 export const updateProfileSchema = z.object({
   body: z.object({
@@ -104,9 +104,9 @@ export const verifySelfie = asyncHandler(async (req, res) => {
 });
 
 export const blockUser = asyncHandler(async (req, res) => {
-  const target = await User.findById(req.validated.params.userId);
+  const target = await getUserById(req.validated.params.userId);
   if (!target) throw new HttpError(404, "User not found.");
-  req.user.blockedUsers.addToSet(target._id);
+  req.user.blockedUsers = [...new Set([...(req.user.blockedUsers || []), target._id])];
   await req.user.save();
   res.status(204).send();
 });

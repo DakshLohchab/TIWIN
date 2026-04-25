@@ -1,4 +1,4 @@
-import { RandomSession } from "../models/RandomSession.js";
+import { createRandomSession, getRandomSessionForParticipant, updateRandomSession } from "./supabaseDataService.js";
 
 const waitingSockets = [];
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -22,13 +22,14 @@ export async function joinRandomQueue(user, socket) {
   }
 
   const [partner] = waitingSockets.splice(partnerIndex, 1);
-  const session = await RandomSession.create({
-    participants: [user._id, partner.user._id],
+  const session = await createRandomSession({
+    participantA: user._id,
+    participantB: partner.user._id,
     anonymousHandles: {
       [String(user._id)]: handleFor(0),
       [String(partner.user._id)]: handleFor(1)
     },
-    expiresAt: new Date(Date.now() + TEN_MINUTES)
+    expiresAt: new Date(Date.now() + TEN_MINUTES).toISOString()
   });
 
   return {
@@ -43,20 +44,19 @@ export function leaveRandomQueue(socketId) {
 }
 
 export async function requestReveal(sessionId, userId) {
-  const session = await RandomSession.findByIdAndUpdate(
-    sessionId,
-    { $addToSet: { revealRequestedBy: userId, revealConsentedBy: userId } },
-    { new: true }
-  ).populate("participants", "name photos verification");
+  const session = await getRandomSessionForParticipant(sessionId, userId);
+  if (!session) return null;
 
-  if (session && session.revealConsentedBy.length >= 2) {
-    session.identityRevealed = true;
-    await session.save();
-  }
+  const revealRequestedBy = [...new Set([...(session.reveal_requested_by || []), userId])];
+  const revealConsentedBy = [...new Set([...(session.reveal_consented_by || []), userId])];
 
-  return session;
+  return updateRandomSession(sessionId, {
+    reveal_requested_by: revealRequestedBy,
+    reveal_consented_by: revealConsentedBy,
+    identity_revealed: revealConsentedBy.length >= 2
+  });
 }
 
 export async function endRandomSession(sessionId, status = "ended") {
-  return RandomSession.findByIdAndUpdate(sessionId, { status }, { new: true });
+  return updateRandomSession(sessionId, { status });
 }

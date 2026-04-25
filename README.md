@@ -1,6 +1,6 @@
 # SparkLink
 
-SparkLink is a full-stack dating and social app inspired by Tinder-style swiping and Omegle-style random chat. It includes a Node/Express API, MongoDB models, Socket.IO real-time chat, Firebase integration points, a React web app, and an Expo React Native Android app.
+SparkLink is a full-stack dating and social app inspired by Tinder-style swiping and Omegle-style random chat. It includes a Node/Express API, Supabase-backed auth and Postgres storage, Socket.IO real-time chat, a React web app, and an Expo React Native Android app.
 
 ## Step 1: Folder Structure
 
@@ -40,12 +40,12 @@ SparkLink is a full-stack dating and social app inspired by Tinder-style swiping
 The backend lives in `backend/src`.
 
 - Express REST API with controllers, routes, middleware, services, and models.
-- JWT authentication with role-based access for `user` and `admin`.
+- Supabase authentication with role-based access for `user` and `admin`.
 - Configurable strict age gate through `MINIMUM_AGE`.
-- MongoDB schemas for users, matches, messages, random sessions, and reports.
+- Supabase/Postgres tables for users, matches, messages, random sessions, and reports.
 - Socket.IO events for live match chat, random queueing, seen receipts, skip, and reveal consent.
 - Moderation hooks for text filtering, image moderation placeholders, selfie verification mock, block, report, suspend, and ban.
-- Firebase Admin hooks for Google auth, phone OTP mocks, and push notifications.
+- Supabase hooks for email auth, phone OTP, and Google token exchange. Push notifications are still placeholder-backed.
 - Chat messages are encrypted at rest with a mock AES-GCM layer. Replace the mock with true client-side E2E encryption before a real launch.
 
 ## Step 3: Frontend UI Screens
@@ -65,7 +65,7 @@ The React Native Android app lives in `mobile/src`.
 - Expo-based Android app with auth, discover, matches, random chat, profile, and admin summary screens.
 - Native swipe gestures with `Animated` and `PanResponder`.
 - Socket.IO client integration for real-time chat.
-- Firebase client placeholder config and Expo notification permission entry.
+- Supabase client placeholder config and Expo notification permission entry.
 
 ## Step 4: API Integration
 
@@ -75,7 +75,7 @@ Mobile API integration is in `mobile/src/api/client.js` and `mobile/src/api/sock
 
 Both clients:
 
-- Store JWT tokens locally.
+- Store Supabase access tokens locally.
 - Attach `Authorization: Bearer <token>` to protected requests.
 - Connect to Socket.IO with the token in the handshake.
 - Fall back to demo data when the API is not running, so the UI remains inspectable.
@@ -96,17 +96,13 @@ Install dependencies:
 npm install
 ```
 
-Start MongoDB:
-
-```bash
-docker compose up -d mongo
-```
-
 Configure the backend:
 
 ```bash
 copy backend\.env.example backend\.env
 ```
+
+Fill the Supabase values in `backend/.env` and apply the SQL migration in [docs/supabase-setup.md](/c:/Data/projects/dating_app/docs/supabase-setup.md:1).
 
 Start the API:
 
@@ -140,12 +136,10 @@ npm run dev:mobile
 
 For Android emulator, `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api` and `EXPO_PUBLIC_SOCKET_URL=http://10.0.2.2:4000` are already set in the example. For a physical device, replace `10.0.2.2` with your machine's LAN IP address.
 
-If Docker Desktop is installed but not running, start Docker Desktop before `docker compose up -d mongo`.
-
 ## Production Notes
 
-- Replace mock Google/OTP/selfie/image moderation with real Firebase, identity, and trust-safety providers.
+- Replace mock selfie/image moderation with real identity and trust-safety providers.
 - Replace server-side AES-GCM mock encryption with true client-side E2E encryption and managed key rotation.
 - Move the random-chat waiting queue from memory to Redis before horizontal scaling.
-- Add object storage for images, virus scanning, signed URLs, and lifecycle policies.
+- Finish direct Supabase Storage uploads, virus scanning, signed URLs, and lifecycle policies.
 - Add automated tests, audit logging, and observability before public release.

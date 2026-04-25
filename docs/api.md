@@ -6,8 +6,8 @@ Base URL: `http://localhost:4000/api`
 
 - `POST /auth/signup` creates an email user and enforces `MINIMUM_AGE`.
 - `POST /auth/login` returns `{ token, user }`.
-- `POST /auth/google` accepts a Firebase Google ID token. In local mode it uses a mock token verifier.
-- `POST /auth/phone/start` starts a mock OTP flow. Local OTP is `123456`.
+- `POST /auth/google` accepts a Google ID token and exchanges it through Supabase Auth.
+- `POST /auth/phone/start` starts a Supabase OTP flow.
 - `POST /auth/phone/verify` verifies phone OTP and returns `{ token, user }`.
 - `GET /auth/me` returns the active user.
 

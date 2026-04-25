@@ -1,15 +1,21 @@
 import { z } from "zod";
 import { env } from "../config/env.js";
-import { Match } from "../models/Match.js";
-import { Message } from "../models/Message.js";
-import { RandomSession } from "../models/RandomSession.js";
-import { User } from "../models/User.js";
 import { decryptForClient, encryptForStorage } from "../services/chatCryptoService.js";
 import { sendPushNotification } from "../services/firebaseService.js";
 import { calculateAge } from "../services/authService.js";
 import { scanText } from "../services/moderationService.js";
 import { endRandomSession, joinRandomQueue, leaveRandomQueue, requestReveal } from "../services/randomChatService.js";
-import { verifyAccessToken } from "../services/tokenService.js";
+import { supabaseAuth } from "../lib/supabase.js";
+import {
+  createMessage,
+  ensureProfileForAuthUser,
+  getMatchForParticipant,
+  getMessageById,
+  getRandomSessionForParticipant,
+  getUserById,
+  markMessageSeen,
+  upsertMatch
+} from "../services/supabaseDataService.js";
 
 const sendMessageSchema = z.object({
   conversationType: z.enum(["match", "random"]),
@@ -22,8 +28,10 @@ const sendMessageSchema = z.object({
 });
 
 async function findSocketUser(token) {
-  const payload = verifyAccessToken(token);
-  const user = await User.findById(payload.sub);
+  const { data, error } = await supabaseAuth.auth.getUser(token);
+  if (error || !data.user) throw new Error("Unauthorized");
+
+  const user = (await getUserById(data.user.id)) || (await ensureProfileForAuthUser(data.user));
   if (!user || user.status !== "active") throw new Error("Unauthorized");
   if (!user.birthDate || calculateAge(user.birthDate) < env.MINIMUM_AGE) {
     throw new Error("Complete age verification before using chat.");
@@ -33,7 +41,7 @@ async function findSocketUser(token) {
 
 function publicMessage(message, body) {
   return {
-    ...message.toObject(),
+    ...message,
     body,
     encryptedPayload: undefined,
     encryption: undefined
@@ -54,7 +62,7 @@ export function attachChatSocket(io) {
 
   io.on("connection", (socket) => {
     socket.join(`user:${socket.user._id}`);
-    socket.user.lastActiveAt = new Date();
+    socket.user.lastActiveAt = new Date().toISOString();
     socket.user.save().catch(() => {});
 
     socket.on("message:send", async (payload, ack) => {
@@ -68,29 +76,20 @@ export function attachChatSocket(io) {
         let session = null;
 
         if (data.conversationType === "match") {
-          match = await Match.findOne({
-            _id: data.matchId,
-            participants: socket.user._id,
-            status: "matched"
-          });
+          match = await getMatchForParticipant(data.matchId, socket.user._id);
           if (!match) throw new Error("Match not found");
-          receiver = match.participants.find((participant) => String(participant) !== String(socket.user._id));
+          receiver = [match.participant_a, match.participant_b].find((participant) => String(participant) !== String(socket.user._id));
         } else {
-          session = await RandomSession.findOne({
-            _id: data.randomSessionId,
-            participants: socket.user._id,
-            status: "active",
-            expiresAt: { $gt: new Date() }
-          });
-          if (!session) throw new Error("Random session not found");
-          receiver = session.participants.find((participant) => String(participant) !== String(socket.user._id));
+          session = await getRandomSessionForParticipant(data.randomSessionId, socket.user._id);
+          if (!session || new Date(session.expires_at) <= new Date()) throw new Error("Random session not found");
+          receiver = [session.participant_a, session.participant_b].find((participant) => String(participant) !== String(socket.user._id));
         }
 
         const encrypted = encryptForStorage(data.body);
-        const message = await Message.create({
+        const message = await createMessage({
           conversationType: data.conversationType,
-          match: match?._id,
-          randomSession: session?._id,
+          match: match?.id,
+          randomSession: session?.id,
           sender: socket.user._id,
           receiver,
           type: data.type,
@@ -100,16 +99,21 @@ export function attachChatSocket(io) {
         });
 
         if (match) {
-          match.lastMessageAt = new Date();
-          await match.save();
+          await upsertMatch({
+            ...match,
+            pair_key: [match.participant_a, match.participant_b].sort().join(":"),
+            liked_by: match.liked_by || [],
+            passed_by: match.passed_by || [],
+            last_message_at: new Date().toISOString()
+          });
         }
 
         const event = publicMessage(message, data.body);
         io.to(`user:${receiver}`).emit("message:new", event);
-        if (session) io.to(`random:${session._id}`).emit("random:message", event);
+        if (session) io.to(`random:${session.id}`).emit("random:message", event);
         ack?.({ ok: true, message: event });
 
-        const receiverUser = await User.findById(receiver).select("firebaseDeviceTokens");
+        const receiverUser = await getUserById(receiver);
         await sendPushNotification(receiverUser?.firebaseDeviceTokens, {
           notification: { title: "New message", body: data.type === "image" ? "Image shared" : data.body.slice(0, 80) },
           data: { messageId: String(message._id), conversationType: data.conversationType }
@@ -120,11 +124,7 @@ export function attachChatSocket(io) {
     });
 
     socket.on("message:seen", async ({ messageId }, ack) => {
-      const message = await Message.findOneAndUpdate(
-        { _id: messageId, receiver: socket.user._id },
-        { status: "seen", seenAt: new Date() },
-        { new: true }
-      );
+      const message = await markMessageSeen(messageId, socket.user._id);
       if (message) io.to(`user:${message.sender}`).emit("message:seen", { messageId });
       ack?.({ ok: Boolean(message) });
     });
@@ -156,7 +156,7 @@ export function attachChatSocket(io) {
     });
 
     socket.on("messages:decrypt-preview", async ({ messageId }, ack) => {
-      const message = await Message.findById(messageId);
+      const message = await getMessageById(messageId);
       if (!message) return ack?.({ ok: false });
       ack?.({ ok: true, body: decryptForClient(message) });
     });

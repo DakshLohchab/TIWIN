@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { startPhoneOtp } from "../services/firebaseService.js";
-import { loginWithEmail, loginWithGoogle, loginWithPhone, signupWithEmail } from "../services/authService.js";
+import { loginWithEmail, loginWithGoogle, loginWithPhone, signupWithEmail, startPhoneLogin as startPhoneAuth } from "../services/authService.js";
 
 export const signupSchema = z.object({
   body: z.object({
@@ -48,7 +47,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
 });
 
 export const startPhoneLogin = asyncHandler(async (req, res) => {
-  res.json(await startPhoneOtp(req.validated.body.phone));
+  res.json(await startPhoneAuth(req.validated.body.phone));
 });
 
 export const verifyPhoneLogin = asyncHandler(async (req, res) => {

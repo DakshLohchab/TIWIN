@@ -1,5 +1,6 @@
-import { JsonWebTokenError, TokenExpiredError } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 import { isProduction } from "../config/env.js";
+const { JsonWebTokenError, TokenExpiredError } = jwt;
 
 export function notFound(req, _res, next) {
   const error = new Error(`Route not found: ${req.method} ${req.originalUrl}`);

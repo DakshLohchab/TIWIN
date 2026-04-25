@@ -1,9 +1,7 @@
-import bcrypt from "bcryptjs";
 import { env } from "../config/env.js";
-import { User } from "../models/User.js";
+import { supabaseAdmin, supabaseAuth } from "../lib/supabase.js";
+import { ensureProfileForAuthUser, getUserById } from "./supabaseDataService.js";
 import { HttpError } from "../utils/httpError.js";
-import { signAccessToken } from "./tokenService.js";
-import { verifyGoogleIdToken, verifyPhoneOtp } from "./firebaseService.js";
 
 export function calculateAge(birthDate) {
   const date = new Date(birthDate);
@@ -20,25 +18,61 @@ export function assertMinimumAge(birthDate) {
   }
 }
 
-function authResponse(user) {
+function sessionResponse(session, user) {
+  if (!session?.access_token) {
+    throw new HttpError(401, "Supabase did not return a session token.");
+  }
+
   return {
-    token: signAccessToken(user),
+    token: session.access_token,
+    refreshToken: session.refresh_token,
     user: user.safeProfile()
   };
 }
 
+function isSupabaseNetworkError(error) {
+  return (
+    error?.name === "TypeError" ||
+    error?.cause?.code === "UND_ERR_CONNECT_TIMEOUT" ||
+    error?.message === "fetch failed"
+  );
+}
+
+async function retryOnce(operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isSupabaseNetworkError(error)) throw error;
+    return operation();
+  }
+}
+
 export async function signupWithEmail(payload) {
   assertMinimumAge(payload.birthDate);
-  const existing = await User.findOne({ email: payload.email.toLowerCase() });
-  if (existing) throw new HttpError(409, "Email is already registered.");
 
-  const passwordHash = await bcrypt.hash(payload.password, 12);
-  const user = await User.create({
-    email: payload.email,
-    passwordHash,
+  const { data, error } = await retryOnce(() =>
+    supabaseAdmin.auth.admin.createUser({
+    email: payload.email.toLowerCase(),
+    password: payload.password,
+    email_confirm: true,
+    user_metadata: {
+      name: payload.name
+    }
+    })
+  );
+
+  if (error) {
+    if (error.message?.toLowerCase().includes("already")) {
+      throw new HttpError(409, "Email is already registered.");
+    }
+    throw new HttpError(400, error.message);
+  }
+
+  const authUser = data.user;
+  await ensureProfileForAuthUser(authUser, {
     name: payload.name,
-    birthDate: payload.birthDate,
-    interests: payload.interests,
+    birthDate: new Date(payload.birthDate).toISOString(),
+    interests: payload.interests || [],
     matchPreferences: {
       minAge: env.MINIMUM_AGE,
       maxAge: 45,
@@ -47,41 +81,134 @@ export async function signupWithEmail(payload) {
     }
   });
 
-  return authResponse(user);
+  try {
+    return await loginWithEmail({ email: payload.email, password: payload.password });
+  } catch (error) {
+    if (error instanceof HttpError && error.statusCode === 503) {
+      throw new HttpError(503, "Account created, but automatic sign-in could not complete. Please log in once more.");
+    }
+    throw error;
+  }
 }
 
 export async function loginWithEmail({ email, password }) {
-  const user = await User.findOne({ email: email.toLowerCase() }).select("+passwordHash");
-  if (!user || !user.passwordHash) throw new HttpError(401, "Invalid email or password.");
+  let result;
+  try {
+    result = await retryOnce(() =>
+      supabaseAuth.auth.signInWithPassword({
+        email: email.toLowerCase(),
+        password
+      })
+    );
+  } catch (error) {
+    if (isSupabaseNetworkError(error)) {
+      throw new HttpError(503, "Supabase authentication is temporarily unreachable. Please retry.");
+    }
+    throw error;
+  }
+
+  const { data, error } = result;
+
+  if (error || !data.user || !data.session) {
+    throw new HttpError(401, "Invalid email or password.");
+  }
+
+  const user = (await getUserById(data.user.id)) || (await ensureProfileForAuthUser(data.user));
   if (user.status === "banned") throw new HttpError(403, "Account has been banned.");
   if (user.status === "suspended") throw new HttpError(403, "Account is suspended.");
 
-  const valid = await bcrypt.compare(password, user.passwordHash);
-  if (!valid) throw new HttpError(401, "Invalid email or password.");
-
-  user.lastActiveAt = new Date();
+  user.lastActiveAt = new Date().toISOString();
   await user.save();
-  return authResponse(user);
+  return sessionResponse(data.session, user);
 }
 
 export async function loginWithGoogle(idToken) {
-  const profile = await verifyGoogleIdToken(idToken);
-  const user = await User.findOneAndUpdate(
-    { googleId: profile.googleId },
-    { $setOnInsert: { email: profile.email, name: profile.name, googleId: profile.googleId } },
-    { new: true, upsert: true }
-  );
-  return authResponse(user);
+  let result;
+  try {
+    result = await retryOnce(() =>
+      supabaseAuth.auth.signInWithIdToken({
+        provider: "google",
+        token: idToken
+      })
+    );
+  } catch (error) {
+    if (isSupabaseNetworkError(error)) {
+      throw new HttpError(503, "Supabase authentication is temporarily unreachable. Please retry.");
+    }
+    throw error;
+  }
+
+  const { data, error } = result;
+
+  if (error || !data.user || !data.session) {
+    throw new HttpError(401, error?.message || "Google sign-in failed.");
+  }
+
+  const user = (await getUserById(data.user.id)) || (await ensureProfileForAuthUser(data.user));
+  user.lastActiveAt = new Date().toISOString();
+  await user.save();
+  return sessionResponse(data.session, user);
+}
+
+export async function startPhoneLogin(phone) {
+  let result;
+  try {
+    result = await retryOnce(() =>
+      supabaseAuth.auth.signInWithOtp({
+        phone,
+        options: {
+          shouldCreateUser: true
+        }
+      })
+    );
+  } catch (error) {
+    if (isSupabaseNetworkError(error)) {
+      throw new HttpError(503, "Supabase authentication is temporarily unreachable. Please retry.");
+    }
+    throw error;
+  }
+
+  const { data, error } = result;
+
+  if (error) throw new HttpError(400, error.message);
+  return {
+    phone,
+    message: "OTP sent by Supabase.",
+    verificationId: data.session?.access_token || null
+  };
 }
 
 export async function loginWithPhone({ phone, otp }) {
-  const verification = await verifyPhoneOtp(phone, otp);
-  if (!verification.verified) throw new HttpError(401, "Invalid phone verification code.");
+  let result;
+  try {
+    result = await retryOnce(() =>
+      supabaseAuth.auth.verifyOtp({
+        phone,
+        token: otp,
+        type: "sms"
+      })
+    );
+  } catch (error) {
+    if (isSupabaseNetworkError(error)) {
+      throw new HttpError(503, "Supabase authentication is temporarily unreachable. Please retry.");
+    }
+    throw error;
+  }
 
-  const user = await User.findOneAndUpdate(
-    { phone },
-    { $setOnInsert: { phone, name: `Member ${phone.slice(-4)}` } },
-    { new: true, upsert: true }
-  );
-  return authResponse(user);
+  const { data, error } = result;
+
+  if (error || !data.user || !data.session) {
+    throw new HttpError(401, "Invalid phone verification code.");
+  }
+
+  const user =
+    (await getUserById(data.user.id)) ||
+    (await ensureProfileForAuthUser(data.user, {
+      phone,
+      name: `Member ${phone.slice(-4)}`
+    }));
+
+  user.lastActiveAt = new Date().toISOString();
+  await user.save();
+  return sessionResponse(data.session, user);
 }
