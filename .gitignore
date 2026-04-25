@@ -1,0 +1,15 @@
+node_modules
+.env
+.env.*
+!.env.example
+dist
+build
+.expo
+.expo-shared
+android
+ios
+coverage
+*.log
+uploads
+web/.vite
+mobile/.metro-cache

@@ -1,0 +1,28 @@
+{
+  "name": "sparklink-dating-social-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-stack Tinder-style matching and Omegle-style random chat app for web and Android.",
+  "workspaces": [
+    "backend",
+    "web",
+    "mobile"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev -w backend",
+    "dev:web": "npm run dev -w web",
+    "dev:mobile": "npm run start -w mobile",
+    "start:backend": "npm run start -w backend",
+    "lint": "npm run lint -w backend && npm run lint -w web",
+    "typecheck": "npm run typecheck -w web"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@expo/cli": "^0.22.28",
+    "browserslist": "^4.28.2",
+    "caniuse-lite": "^1.0.30001790",
+    "expo-modules-core": "^2.2.3"
+  }
+}
