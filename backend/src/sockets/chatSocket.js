@@ -27,16 +27,21 @@ const sendMessageSchema = z.object({
   mediaUrl: z.string().url().optional()
 });
 
-async function findSocketUser(token) {
-  const { data, error } = await supabaseAuth.auth.getUser(token);
-  if (error || !data.user) throw new Error("Unauthorized");
+async function findSocketUser(token, retries = 2) {
+  try {
+    const { withSupabaseRetry } = await import("../lib/supabase.js");
+    const { data, error } = await withSupabaseRetry(() => supabaseAuth.auth.getUser(token));
+    if (error || !data.user) throw new Error("Unauthorized");
 
-  const user = (await getUserById(data.user.id)) || (await ensureProfileForAuthUser(data.user));
-  if (!user || user.status !== "active") throw new Error("Unauthorized");
-  if (!user.birthDate || calculateAge(user.birthDate) < env.MINIMUM_AGE) {
-    throw new Error("Complete age verification before using chat.");
+    const user = (await getUserById(data.user.id)) || (await ensureProfileForAuthUser(data.user));
+    if (!user || user.status !== "active") throw new Error("Unauthorized");
+    if (!user.birthDate || calculateAge(user.birthDate) < env.MINIMUM_AGE) {
+      throw new Error("Complete age verification before using chat.");
+    }
+    return user;
+  } catch (error) {
+    throw error;
   }
-  return user;
 }
 
 function publicMessage(message, body) {

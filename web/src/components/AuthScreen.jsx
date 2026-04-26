@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Heart, Mail, Phone, ShieldCheck, Sparkles, ArrowRight, Github } from "lucide-react";
+import { Heart, Mail, Phone, ShieldCheck, Sparkles, ArrowRight, Github, Check } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -9,6 +9,8 @@ export function AuthScreen() {
   const auth = useAuth();
   const [mode, setMode] = useState("signup");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [signupSuccess, setSignupSuccess] = useState(false);
   const [phoneStep, setPhoneStep] = useState("start");
   const [form, setForm] = useState({
     name: "Demo Member",
@@ -27,6 +29,7 @@ export function AuthScreen() {
   async function submitEmail(event) {
     event.preventDefault();
     setError("");
+    setLoading(true);
     try {
       if (mode === "signup") {
         await auth.signup({
@@ -36,16 +39,20 @@ export function AuthScreen() {
           birthDate: form.birthDate,
           interests: form.interests
         });
+        setSignupSuccess(true);
       } else {
         await auth.login({ email: form.email, password: form.password });
       }
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }
 
   async function handlePhone() {
     setError("");
+    setLoading(true);
     try {
       if (phoneStep === "start") {
         await auth.phoneStart(form.phone);
@@ -55,6 +62,8 @@ export function AuthScreen() {
       }
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -139,15 +148,44 @@ export function AuthScreen() {
             </div>
 
             <AnimatePresence mode="wait">
-              <motion.div
-                key={mode}
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.2 }}
-              >
-                {mode !== "phone" ? (
-                  <form className="space-y-5" onSubmit={submitEmail}>
+              {signupSuccess ? (
+                <motion.div
+                  key="success"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  className="flex flex-col items-center justify-center text-center py-8"
+                >
+                  <motion.div
+                    animate={{ scale: [1, 1.2, 1] }}
+                    transition={{ duration: 0.6, delay: 0.2 }}
+                    className="mb-6"
+                  >
+                    <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-lg">
+                      <Check className="h-10 w-10 text-white" />
+                    </div>
+                  </motion.div>
+                  <h3 className="text-2xl font-black mb-2">Welcome, {form.name}!</h3>
+                  <p className="text-slate-600 mb-6">Your account has been created successfully</p>
+                  <div className="space-y-3 w-full">
+                    <p className="text-sm text-slate-500">Redirecting to app...</p>
+                    <motion.div
+                      animate={{ width: "100%" }}
+                      transition={{ duration: 2 }}
+                      className="h-1 bg-emerald-400 rounded-full"
+                    />
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key={mode}
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  {mode !== "phone" ? (
+                    <form className="space-y-5" onSubmit={submitEmail}>
                     {mode === "signup" && (
                       <div className="space-y-1.5">
                         <label className="text-xs font-black uppercase tracking-widest text-slate-400 pl-1">Name</label>
@@ -192,9 +230,17 @@ export function AuthScreen() {
                         </div>
                       </div>
                     )}
-                    <button className="primary-button w-full mt-2" type="submit">
-                      {mode === "signup" ? "Create Free Account" : "Welcome Back"}
-                      <ArrowRight className="h-4 w-4" />
+                    <button className="primary-button w-full mt-2" type="submit" disabled={loading}>
+                      {loading ? (
+                        <motion.span animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity }}>
+                          ⏳
+                        </motion.span>
+                      ) : (
+                        <>
+                          {mode === "signup" ? "Create Free Account" : "Welcome Back"}
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
                     </button>
                   </form>
                 ) : (
@@ -209,13 +255,22 @@ export function AuthScreen() {
                         <input className="field" placeholder="123456" value={form.otp} onChange={(e) => update("otp", e.target.value)} />
                       </div>
                     )}
-                    <button className="primary-button w-full" onClick={handlePhone}>
-                      {phoneStep === "start" ? "Send Code" : "Verify & Continue"}
-                      <ArrowRight className="h-4 w-4" />
+                    <button className="primary-button w-full" onClick={handlePhone} disabled={loading}>
+                      {loading ? (
+                        <motion.span animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity }}>
+                          ⏳
+                        </motion.span>
+                      ) : (
+                        <>
+                          {phoneStep === "start" ? "Send Code" : "Verify & Continue"}
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
                     </button>
                   </div>
                 )}
               </motion.div>
+              )}
             </AnimatePresence>
 
             <div className="relative my-8">

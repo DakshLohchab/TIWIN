@@ -1,11 +1,52 @@
+// Helper to retry Supabase calls on network errors
+export async function withSupabaseRetry(fn, retries = 2, delayMs = 1000) {
+  let lastError;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (
+        (error?.name === "TypeError" ||
+          error?.cause?.code === "UND_ERR_CONNECT_TIMEOUT" ||
+          error?.message === "fetch failed") &&
+        i < retries
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        lastError = error;
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
+}
 import { createClient } from "@supabase/supabase-js";
 import { env } from "../config/env.js";
+
+// Custom fetch with timeout support
+const customFetch = (url, options = {}) => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+
+  return fetch(url, { ...options, signal: controller.signal })
+    .then(response => {
+      clearTimeout(timeoutId);
+      return response;
+    })
+    .catch(error => {
+      clearTimeout(timeoutId);
+      throw error;
+    });
+};
 
 const serverAuthOptions = {
   auth: {
     autoRefreshToken: false,
     persistSession: false,
     detectSessionInUrl: false
+  },
+  global: {
+    fetch: customFetch
   }
 };
 

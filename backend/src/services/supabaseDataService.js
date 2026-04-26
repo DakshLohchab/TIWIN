@@ -216,7 +216,8 @@ function mapReport(row, relations = {}) {
 async function fetchProfileRowsByIds(ids) {
   const uniqueIds = dedupe(ids);
   if (!uniqueIds.length) return [];
-  return unwrap(await supabaseAdmin.from("profiles").select("*").in("id", uniqueIds), "Failed to load users.");
+  const { withSupabaseRetry } = await import("../lib/supabase.js");
+  return unwrap(await withSupabaseRetry(() => supabaseAdmin.from("profiles").select("*").in("id", uniqueIds)), "Failed to load users.");
 }
 
 async function fetchProfileMap(ids) {
@@ -228,6 +229,7 @@ export async function ensureProfileForAuthUser(authUser, extra = {}) {
   let existing = await getUserById(authUser.id);
   if (existing) return existing;
 
+  const { withSupabaseRetry } = await import("../lib/supabase.js");
   const metadata = authUser.user_metadata || {};
   const payload = {
     id: authUser.id,
@@ -250,7 +252,7 @@ export async function ensureProfileForAuthUser(authUser, extra = {}) {
   };
 
   const inserted = unwrap(
-    await supabaseAdmin.from("profiles").insert(payload).select("*").single(),
+    await withSupabaseRetry(() => supabaseAdmin.from("profiles").insert(payload).select("*").single()),
     "Failed to create profile."
   );
   return new UserRecord(inserted);
@@ -258,26 +260,31 @@ export async function ensureProfileForAuthUser(authUser, extra = {}) {
 
 export async function getUserById(id) {
   if (!id) return null;
-  const result = await supabaseAdmin.from("profiles").select("*").eq("id", id).maybeSingle();
+  const { withSupabaseRetry } = await import("../lib/supabase.js");
+  const result = await withSupabaseRetry(() => supabaseAdmin.from("profiles").select("*").eq("id", id).maybeSingle());
   if (result.error) throw new HttpError(500, result.error.message);
   return result.data ? new UserRecord(result.data) : null;
 }
 
 export async function getUserByEmail(email) {
   if (!email) return null;
-  const result = await supabaseAdmin
-    .from("profiles")
-    .select("*")
-    .eq("email", email.toLowerCase())
-    .maybeSingle();
+  const { withSupabaseRetry } = await import("../lib/supabase.js");
+  const result = await withSupabaseRetry(() =>
+    supabaseAdmin
+      .from("profiles")
+      .select("*")
+      .eq("email", email.toLowerCase())
+      .maybeSingle()
+  );
   if (result.error) throw new HttpError(500, result.error.message);
   return result.data ? new UserRecord(result.data) : null;
 }
 
 export async function saveUser(user) {
   const row = userToRow(user);
+  const { withSupabaseRetry } = await import("../lib/supabase.js");
   const saved = unwrap(
-    await supabaseAdmin.from("profiles").upsert(row, { onConflict: "id" }).select("*").single(),
+    await withSupabaseRetry(() => supabaseAdmin.from("profiles").upsert(row, { onConflict: "id" }).select("*").single()),
     "Failed to save user."
   );
   return new UserRecord(saved);

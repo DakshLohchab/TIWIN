@@ -115,3 +115,41 @@ export const discover = asyncHandler(async (req, res) => {
   const profiles = await discoverProfiles(req.user, req.validated.query.limit);
   res.json({ profiles });
 });
+
+export const uploadPhoto = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    throw new HttpError(400, "Photo file required.");
+  }
+
+  // Convert file to base64 URL for now (in production, use cloud storage like S3)
+  const base64 = req.file.buffer.toString("base64");
+  const photoUrl = `data:${req.file.mimetype};base64,${base64}`;
+
+  const photo = {
+    url: photoUrl,
+    moderationStatus: "approved"
+  };
+
+  req.user.photos = [...(req.user.photos || []), photo];
+  if (req.user.photos.length > 9) {
+    req.user.photos = req.user.photos.slice(0, 9);
+  }
+
+  await req.user.save();
+  res.json({ photo });
+});
+
+export const removePhoto = asyncHandler(async (req, res) => {
+  const { photoUrl } = req.validated.body;
+  if (!photoUrl) {
+    throw new HttpError(400, "Photo URL required.");
+  }
+
+  req.user.photos = (req.user.photos || []).filter((p) => p.url !== photoUrl);
+  await req.user.save();
+  res.json({ success: true });
+});
+
+export const removePhotoSchema = z.object({
+  body: z.object({ photoUrl: z.string() })
+});

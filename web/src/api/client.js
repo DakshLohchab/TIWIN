@@ -2,14 +2,15 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
 
 export async function api(path, options = {}) {
   const token = options.token || localStorage.getItem("sparklink.token");
+  const isFormData = options.body instanceof FormData;
   const response = await fetch(`${API_URL}${path}`, {
     method: options.method || "GET",
     headers: {
-      "Content-Type": "application/json",
+      ...(!isFormData ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers
     },
-    body: options.body ? JSON.stringify(options.body) : undefined
+    body: isFormData ? options.body : (options.body ? JSON.stringify(options.body) : undefined)
   });
 
   const isJson = response.headers.get("content-type")?.includes("application/json");
@@ -30,6 +31,12 @@ export const endpoints = {
   discover: () => api("/profile/discover?limit=12"),
   updateProfile: (body) => api("/profile/me", { method: "PUT", body }),
   updatePrivacy: (body) => api("/profile/privacy", { method: "PATCH", body }),
+  uploadPhoto: (file) => {
+    const formData = new FormData();
+    formData.append("photo", file);
+    return api("/profile/photos", { method: "POST", body: formData });
+  },
+  removePhoto: (photoUrl) => api("/profile/photos", { method: "DELETE", body: { photoUrl } }),
   verifySelfie: (selfieUrl) => api("/profile/verify/selfie", { method: "POST", body: { selfieUrl } }),
   swipe: (targetUserId, direction) => api("/matches/swipe", { method: "POST", body: { targetUserId, direction } }),
   matches: () => api("/matches"),

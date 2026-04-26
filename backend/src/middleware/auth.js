@@ -53,7 +53,7 @@ export async function authenticate(req, _res, next) {
     let authUser = null;
 
     try {
-      const { data, error } = await supabaseAuth.auth.getUser(token);
+      const { data, error } = await (await import("../lib/supabase.js")).withSupabaseRetry(() => supabaseAuth.auth.getUser(token));
       if (error || !data.user) throw new HttpError(401, "Invalid authentication token.");
       authUser = data.user;
       cacheValidatedSession(token, data.user.id, jwtPayload);
