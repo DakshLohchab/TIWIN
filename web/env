@@ -1,0 +1,5 @@
+VITE_API_URL=http://localhost:4000/api
+VITE_SOCKET_URL=http://localhost:4000
+VITE_SUPABASE_URL=https://tarxldthhcbggzrqrwff.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRhcnhsZHRoaGNiZ2d6cnFyd2ZmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcxMDc1ODMsImV4cCI6MjA5MjY4MzU4M30.lZI_RdIeHOioFuX0za9dIT_xROkvZGkGKRqNTRYUB9A
+

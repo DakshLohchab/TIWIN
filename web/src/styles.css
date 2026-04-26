@@ -2,81 +2,92 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --ember-500: #ff5a3d;
+  --lagoon-500: #19a7a5;
+}
+
 * {
   box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
 }
 
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.shadow-soft {
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+}
+
+.shadow-xl-soft {
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05);
 }
 
 .field {
-  @apply mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-ember-500 focus:ring-4 focus:ring-ember-500/10 dark:border-white/10 dark:bg-white/10 dark:text-white;
+  @apply mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium outline-none transition-all focus:border-ember-500 focus:ring-4 focus:ring-ember-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white;
 }
 
 .primary-button {
-  @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-ember-500 px-5 py-3 text-sm font-black text-white shadow-lg shadow-ember-500/20 transition hover:bg-ember-600;
+  @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-ember-500 px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-ember-500/25 transition-all hover:scale-[1.02] hover:bg-ember-600 active:scale-[0.98] disabled:opacity-50;
 }
 
 .secondary-button {
-  @apply inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15;
-}
-
-.small-button {
-  @apply inline-flex items-center gap-1 rounded-xl bg-white px-3 py-2 text-xs font-black text-slate-700 shadow-sm dark:bg-slate-950 dark:text-white;
-}
-
-.small-button.danger {
-  @apply bg-ember-500 text-white;
+  @apply inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10;
 }
 
 .icon-button {
-  @apply grid h-11 w-11 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15;
+  @apply grid h-12 w-12 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10;
 }
 
 .chip {
-  @apply rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 transition;
+  @apply rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600 transition-all hover:border-slate-300 dark:border-white/10 dark:bg-white/5 dark:text-white/70;
 }
 
 .chip-active {
-  @apply border-ember-500 bg-ember-50 text-ember-600;
+  @apply border-ember-500 bg-ember-50 text-ember-600 dark:bg-ember-500/10 dark:text-ember-400;
 }
 
 .nav-pill {
-  @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-slate-500 transition hover:text-slate-900 dark:text-white/55 dark:hover:text-white;
+  @apply inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-500 transition-all hover:bg-slate-50 hover:text-slate-900 dark:text-white/55 dark:hover:bg-white/5 dark:hover:text-white;
 }
 
 .nav-pill-active {
-  @apply bg-white text-slate-950 shadow-sm dark:bg-white dark:text-slate-950;
-}
-
-.mobile-tab {
-  @apply flex flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[11px] font-bold text-slate-500 dark:text-white/55;
-}
-
-.mobile-tab-active {
-  @apply bg-ember-50 text-ember-600 dark:bg-ember-500/15 dark:text-ember-100;
+  @apply bg-white text-slate-950 shadow-sm ring-1 ring-black/5 dark:bg-white dark:text-slate-950;
 }
 
 .panel {
-  @apply rounded-[28px] bg-white p-5 shadow-soft dark:bg-slate-900;
+  @apply rounded-[32px] bg-white p-6 shadow-xl-soft ring-1 ring-black/[0.03] dark:bg-slate-900 dark:ring-white/[0.03];
 }
 
 .panel-title {
-  @apply text-lg font-black;
+  @apply text-xl font-black tracking-tight;
 }
 
 .swipe-card {
-  @apply absolute inset-0 overflow-hidden rounded-[34px] bg-slate-200 shadow-soft;
+  @apply absolute inset-0 overflow-hidden rounded-[40px] bg-slate-200 shadow-2xl;
 }
 
 .swipe-action {
-  @apply grid h-20 w-20 place-items-center rounded-full shadow-soft transition hover:scale-105;
+  @apply grid h-20 w-20 place-items-center rounded-full bg-white shadow-xl transition-all hover:scale-110 active:scale-95;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-slate-200 dark:bg-white/10;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-300 dark:bg-white/20;
 }

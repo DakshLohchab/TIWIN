@@ -383,7 +383,46 @@ export const styles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 3
   },
-  tabTextActive: {
-    color: "#e74327"
-  }
+  likeStamp: {
+    position: "absolute",
+    top: 45,
+    left: 45,
+    transform: [{ rotate: "-15deg" }],
+    borderWidth: 4,
+    borderColor: "#10b981",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    zIndex: 100
+  },
+  likeText: {
+    color: "#10b981",
+    fontSize: 32,
+    fontWeight: "900"
+  },
+  nopeStamp: {
+    position: "absolute",
+    top: 45,
+    right: 45,
+    transform: [{ rotate: "15deg" }],
+    borderWidth: 4,
+    borderColor: "#f43f5e",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    zIndex: 100
+  },
+  nopeText: {
+    color: "#f43f5e",
+    fontSize: 32,
+    fontWeight: "900"
+  },
+  detailToggle: {
+    position: "absolute",
+    right: 20,
+    top: 20,
+    backgroundColor: "rgba(0,0,0,0.3)",
+    padding: 10,
+    borderRadius: 999
+  },
 });
