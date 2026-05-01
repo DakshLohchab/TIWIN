@@ -1,145 +1,146 @@
-# SparkLink
+# Local Win11 Agent
 
-SparkLink is a full-stack dating and social app inspired by Tinder-style swiping and Omegle-style random chat. It includes a Node/Express API, Supabase-backed auth and Postgres storage, Socket.IO real-time chat, a React web app, and an Expo React Native Android app.
+Production-oriented local Windows 11 automation and product-building agent. Reasoning is
+delegated to a cloud LLM API, while execution, state, memory, shell sessions, browser
+checks, voice I/O, audit logs, and generated files stay local.
 
-## Step 1: Folder Structure
+## What It Does
+
+- Runs a tool-mediated agentic REPL.
+- Searches, edits, and AST-edits local code.
+- Executes PowerShell through a persistent async subprocess.
+- Streams shell output with timeout and interruption controls.
+- Supports VAD-gated local Whisper STT and Edge TTS.
+- Connects to external MCP servers through JSON-RPC 2.0 over stdio.
+- Builds product/app scaffolds from prompts.
+- Runs optional QA and browser verification.
+- Prepares deployment plans for Vercel, Netlify, Docker, or custom targets.
+
+## Directory Structure
 
 ```text
 .
-├── backend
-│   ├── src
-│   │   ├── config
-│   │   ├── controllers
-│   │   ├── middleware
-│   │   ├── models
-│   │   ├── routes
-│   │   ├── scripts
-│   │   ├── services
-│   │   ├── sockets
-│   │   └── utils
-│   └── .env.example
-├── web
-│   ├── src
-│   │   ├── api
-│   │   ├── components
-│   │   ├── context
-│   │   └── data
-│   └── .env.example
-├── mobile
-│   ├── src
-│   │   ├── api
-│   │   ├── components
-│   │   └── config
-│   └── .env.example
-├── docs
-└── docker-compose.yml
+|-- core/
+|-- mcp/
+|-- os/
+|-- product/
+|-- tools/
+|-- voice/
+|-- tests/
+|-- scripts/
+|-- main.py
+|-- pyproject.toml
+|-- requirements.txt
+|-- .env.example
+|-- SECURITY.md
+|-- CONTRIBUTING.md
+`-- LICENSE
 ```
 
-## Step 2: Backend Implementation
+## Safe Defaults
 
-The backend lives in `backend/src`.
+- `AGENT_DRY_RUN=true`
+- `AGENT_ALLOW_WORKSPACE_ESCAPE=false`
+- `AGENT_ALLOW_DESTRUCTIVE_SHELL=false`
+- `AGENT_REQUIRE_HIGH_RISK_APPROVAL=true`
+- Audit logging can be enabled with `AGENT_AUDIT_LOG=.agent-artifacts/audit.jsonl`
 
-- Express REST API with controllers, routes, middleware, services, and models.
-- Supabase authentication with role-based access for `user` and `admin`.
-- Configurable strict age gate through `MINIMUM_AGE`.
-- Supabase/Postgres tables for users, matches, messages, random sessions, and reports.
-- Socket.IO events for live match chat, random queueing, seen receipts, skip, and reveal consent.
-- Moderation hooks for text filtering, image moderation placeholders, selfie verification mock, block, report, suspend, and ban.
-- Supabase hooks for email auth, phone OTP, and Google token exchange. Push notifications are still placeholder-backed.
-- Chat messages are encrypted at rest with a mock AES-GCM layer. Replace the mock with true client-side E2E encryption before a real launch.
+These defaults let testers generate scaffolds and plans without silently mutating external
+services or running risky commands.
 
-## Step 3: Frontend UI Screens
+## Setup
 
-The React web app lives in `web/src`.
-
-- Auth screen: email signup/login, phone OTP, Google mock.
-- Swipe deck: animated Tinder-style cards, like/pass, report modal.
-- Matches: real-time Socket.IO chat, media placeholder, delivered/seen status display.
-- Random chat: anonymous queue, skip, consent-based reveal, video placeholder.
-- Profile: edit profile, photos, interests, age, preferences, privacy, selfie verification.
-- Admin: metrics, user moderation, report resolution.
-- Tailwind CSS, dark mode, mobile-first responsive layout, and Framer Motion swipe animations.
-
-The React Native Android app lives in `mobile/src`.
-
-- Expo-based Android app with auth, discover, matches, random chat, profile, and admin summary screens.
-- Native swipe gestures with `Animated` and `PanResponder`.
-- Socket.IO client integration for real-time chat.
-- Supabase client placeholder config and Expo notification permission entry.
-
-## Step 4: API Integration
-
-Web API integration is in `web/src/api/client.js` and `web/src/api/socket.js`.
-
-Mobile API integration is in `mobile/src/api/client.js` and `mobile/src/api/socket.js`.
-
-Both clients:
-
-- Store Supabase access tokens locally.
-- Attach `Authorization: Bearer <token>` to protected requests.
-- Connect to Socket.IO with the token in the handshake.
-- Fall back to demo data when the API is not running, so the UI remains inspectable.
-
-## Step 5: Basic Styling and Animations
-
-- Web styling uses Tailwind CSS plus small component classes in `web/src/styles.css`.
-- Web swipe animations use Framer Motion drag gestures.
-- Android swipe gestures use React Native `Animated` and `PanResponder`.
-- Color palette uses ember, lagoon, slate, and white/ink neutrals with dark mode support.
-- Interfaces are card-based, mobile-first, and designed around repeatable app workflows rather than a marketing page.
-
-## Step 6: Run the Project
-
-Install dependencies:
-
-```bash
-npm install
+```powershell
+.\scripts\bootstrap.ps1
+.\.venv\Scripts\Activate.ps1
+python -m pytest -q
 ```
 
-Configure the backend:
+Install browser dependencies when you want Playwright verification:
 
-```bash
-copy backend\.env.example backend\.env
+```powershell
+.\scripts\bootstrap.ps1 -InstallPlaywright
 ```
 
-Fill the Supabase values in `backend/.env` and apply the SQL migration in [docs/supabase-setup.md](/c:/Data/projects/dating_app/docs/supabase-setup.md:1).
+## Run The Agent
 
-Start the API:
-
-```bash
-npm run dev:backend
+```powershell
+python main.py
 ```
 
-Create an admin account:
+## Launch The Native Desktop App
 
-```bash
-npm run seed:admin -w backend
+```powershell
+python main.py desktop
 ```
 
-Start the web app:
+Installed package entry point:
 
-```bash
-copy web\.env.example web\.env
-npm run dev:web
+```powershell
+local-win11-agent-desktop
 ```
 
-Open `http://localhost:5173`.
+The desktop app is a native PySide6 interface, not a web console. It is designed for
+commercial desktop users who need a focused operator workspace:
 
-If the API is offline, use the `Preview app locally` button on the auth screen to inspect the full web UI with demo data.
+- left navigation for Build, Projects, Audit, and Settings
+- prompt composer for app and website generation
+- safety toggles for research, install/build, browser verification, and agentic coding
+- run timeline with current status
+- generated project browser
+- audit log viewer
+- runtime safety summary
 
-Start the Android app:
+## Commercial Packaging
 
-```bash
-copy mobile\.env.example mobile\.env
-npm run dev:mobile
+For a distributable Windows desktop build, package the app with PyInstaller or
+`pyside6-deploy` after running the bootstrap script:
+
+```powershell
+.\scripts\bootstrap.ps1
+python -m pip install pyinstaller
+pyinstaller --name LocalWin11Agent --windowed desktop\launcher.py
 ```
 
-For Android emulator, `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000/api` and `EXPO_PUBLIC_SOCKET_URL=http://10.0.2.2:4000` are already set in the example. For a physical device, replace `10.0.2.2` with your machine's LAN IP address.
+## Build A Product From A Prompt
 
-## Production Notes
+Dry-run scaffold:
 
-- Replace mock selfie/image moderation with real identity and trust-safety providers.
-- Replace server-side AES-GCM mock encryption with true client-side E2E encryption and managed key rotation.
-- Move the random-chat waiting queue from memory to Redis before horizontal scaling.
-- Finish direct Supabase Storage uploads, virus scanning, signed URLs, and lifecycle policies.
-- Add automated tests, audit logging, and observability before public release.
+```powershell
+python main.py build "Build a booking website for independent yoga studios" --no-research
+```
+
+Full local verification after dependencies are installed:
+
+```powershell
+python main.py build "Build a booking website for independent yoga studios" --install --browser
+```
+
+Run an LLM implementation pass when API keys are configured:
+
+```powershell
+python main.py build "Build a booking website for independent yoga studios" --agentic --install --browser
+```
+
+## Product Builder Pipeline
+
+```text
+User prompt
+-> optional web research
+-> product plan and acceptance criteria
+-> stack selection
+-> Vite React scaffold
+-> optional agentic implementation pass
+-> optional npm install/build QA
+-> optional Playwright browser verification
+-> deployment plan preparation
+```
+
+Deployment is prepared, not silently executed. Public deployment requires an explicit
+target and approval because it may consume paid resources or expose services publicly.
+
+## Verify
+
+```powershell
+.\scripts\verify.ps1
+```
