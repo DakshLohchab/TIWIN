@@ -8,11 +8,15 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 
 class Settings(BaseModel):
-    llm_provider: Literal["openai", "anthropic"] = "openai"
+    llm_provider: Literal["openai", "anthropic", "custom"] = "openai"
     openai_api_key: str | None = None
     openai_model: str = "gpt-4.1"
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-3-7-sonnet-latest"
+    custom_llm_provider: str | None = None
+    custom_llm_api_key: str | None = None
+    custom_llm_model: str | None = None
+    custom_llm_endpoint: str | None = None
     workspace: Path = Field(default_factory=Path.cwd)
     max_context_tokens: int = 24_000
     max_iterations: int = 24
@@ -60,6 +64,10 @@ class Settings(BaseModel):
                 openai_model=os.getenv("OPENAI_MODEL", "gpt-4.1"),
                 anthropic_api_key=os.getenv("ANTHROPIC_API_KEY"),
                 anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-3-7-sonnet-latest"),
+                custom_llm_provider=os.getenv("CUSTOM_LLM_PROVIDER"),
+                custom_llm_api_key=os.getenv("CUSTOM_LLM_API_KEY"),
+                custom_llm_model=os.getenv("CUSTOM_LLM_MODEL"),
+                custom_llm_endpoint=os.getenv("CUSTOM_LLM_ENDPOINT"),
                 workspace=Path(os.getenv("AGENT_WORKSPACE", Path.cwd())),
                 max_context_tokens=int(os.getenv("AGENT_MAX_CONTEXT_TOKENS", "24000")),
                 max_iterations=int(os.getenv("AGENT_MAX_ITERATIONS", "24")),
@@ -88,6 +96,11 @@ class Settings(BaseModel):
             raise ValueError("OPENAI_API_KEY is required when LLM_PROVIDER=openai")
         if self.llm_provider == "anthropic" and not self.anthropic_api_key:
             raise ValueError("ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic")
+        if self.llm_provider == "custom":
+            if not self.custom_llm_api_key:
+                raise ValueError("CUSTOM_LLM_API_KEY is required when LLM_PROVIDER=custom")
+            if not self.custom_llm_model:
+                raise ValueError("CUSTOM_LLM_MODEL is required when LLM_PROVIDER=custom")
 
 
 def _env_bool(name: str, default: bool) -> bool:

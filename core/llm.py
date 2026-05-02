@@ -149,6 +149,19 @@ def build_llm_client(settings: Settings) -> LLMClient:
         assert settings.openai_api_key
         logger.info("Using OpenAI model %s", settings.openai_model)
         return OpenAIChatClient(api_key=settings.openai_api_key, model=settings.openai_model)
+    if settings.llm_provider == "custom":
+        assert settings.custom_llm_api_key
+        assert settings.custom_llm_model
+        logger.info(
+            "Using Custom model %s via %s",
+            settings.custom_llm_model,
+            settings.custom_llm_endpoint or "default endpoint",
+        )
+        # Use OpenAIChatClient as a generic wrapper for OpenAI-compatible APIs
+        client = OpenAIChatClient(api_key=settings.custom_llm_api_key, model=settings.custom_llm_model)
+        if settings.custom_llm_endpoint:
+            client.client.base_url = settings.custom_llm_endpoint
+        return client
     raise ValueError(f"Unsupported LLM_PROVIDER: {settings.llm_provider}")
 
 

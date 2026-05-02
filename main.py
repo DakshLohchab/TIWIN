@@ -34,12 +34,19 @@ def build_agent() -> AgenticLoop:
     return build_agent_from_settings(settings)
 
 
+from tools.gmail_tool import GmailListTool
+from integrations.google import GmailIntegration
+
 def build_agent_from_settings(settings: Settings) -> AgenticLoop:
     audit = (
         AuditLogger(settings.workspace / settings.audit_log_path)
         if settings.audit_log_path
         else NullAuditLogger()
     )
+    
+    # Initialize Gmail integration
+    gmail_integration = GmailIntegration()
+    
     shell = PersistentPowerShell(
         settings.workspace,
         default_timeout=settings.shell_timeout_seconds,
@@ -76,6 +83,7 @@ def build_agent_from_settings(settings: Settings) -> AgenticLoop:
                 allow_workspace_escape=settings.allow_workspace_escape,
             ),
             PowerShellTool(shell, max_output_chars=settings.max_tool_output_chars),
+            GmailListTool(gmail_integration),
         ]
     )
     memory = TokenAwareMemory(max_tokens=settings.max_context_tokens)
@@ -92,7 +100,7 @@ def build_agent_from_settings(settings: Settings) -> AgenticLoop:
 async def async_main() -> None:
     parser = argparse.ArgumentParser(description="Local Win11 autonomous agent")
     subparsers = parser.add_subparsers(dest="command")
-    subparsers.add_parser("desktop", help="Launch the native desktop interface")
+    subparsers.add_parser("serve", help="Start the FastAPI backend server")
     build_parser = subparsers.add_parser("build", help="Build an app or website from a prompt")
     build_parser.add_argument("prompt", help="Product prompt")
     build_parser.add_argument("--no-research", action="store_true", help="Skip web research")
@@ -103,10 +111,10 @@ async def async_main() -> None:
     args = parser.parse_args()
 
     settings = build_settings()
-    if args.command == "desktop":
-        from desktop.app import run_desktop
+    if args.command == "serve":
+        from api.main import run_server
 
-        run_desktop(settings)
+        run_server()
         return
 
     if args.command == "build":
@@ -147,9 +155,22 @@ async def async_main() -> None:
     await agent.run_repl()
 
 
-if __name__ == "__main__":
-    asyncio.run(async_main())
-
-
 def cli() -> None:
+    # Use a simpler approach to avoid event loop conflicts for synchronous commands
+    parser = argparse.ArgumentParser(description="Local Win11 autonomous agent")
+    subparsers = parser.add_subparsers(dest="command")
+    subparsers.add_parser("serve", help="Start the FastAPI backend server")
+    # ... other parsers ...
+    
+    # We need to re-parse because async_main does it too, but let's just do it here for the special case
+    args, _ = parser.parse_known_args()
+    if args.command == "serve":
+        from api.main import run_server
+        run_server()
+        return
+
     asyncio.run(async_main())
+
+
+if __name__ == "__main__":
+    cli()
