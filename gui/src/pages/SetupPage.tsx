@@ -1,8 +1,26 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Settings, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { Settings, CheckCircle, AlertCircle, Loader2, LogOut, Key, Globe, Cpu, Zap, Sparkles } from 'lucide-react';
 import axios from 'axios';
+import AuthLayout from '../components/AuthLayout';
+import CustomSelect from '../components/CustomSelect';
+
+const PROVIDERS = [
+  { id: 'openai', name: 'OpenAI', icon: <Globe className="w-4 h-4 text-emerald-500" /> },
+  { id: 'openrouter', name: 'OpenRouter', icon: <Globe className="w-4 h-4 text-purple-500" /> },
+  { id: 'anthropic', name: 'Anthropic', icon: <Globe className="w-4 h-4 text-orange-500" /> },
+  { id: 'google', name: 'Google Gemini', icon: <Globe className="w-4 h-4 text-blue-500" /> },
+];
+
+const OPENROUTER_MODELS = [
+  { id: 'meta-llama/llama-3-8b-instruct:free', name: 'Llama 3 8B (Free)', icon: <Cpu className="w-4 h-4" /> },
+  { id: 'meta-llama/llama-3-70b-instruct', name: 'Llama 3 70B', icon: <Cpu className="w-4 h-4" /> },
+  { id: 'mistralai/mistral-7b-instruct', name: 'Mistral 7B', icon: <Cpu className="w-4 h-4" /> },
+  { id: 'mistralai/mixtral-8x7b-instruct', name: 'Mixtral 8x7B', icon: <Cpu className="w-4 h-4" /> },
+  { id: 'google/gemma-7b-it:free', name: 'Gemma 7B (Free)', icon: <Cpu className="w-4 h-4" /> },
+  { id: 'openrouter/auto', name: 'Auto (Best for task)', icon: <Sparkles className="w-4 h-4 text-accent-teal" /> },
+];
 
 const SetupPage = () => {
   const [provider, setProvider] = useState('openai');
@@ -10,14 +28,26 @@ const SetupPage = () => {
   const [model, setModel] = useState('gpt-4o');
   const [isValidating, setIsValidating] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
-  const { setConfigured } = useAuth();
+  const { setConfigured, signOut } = useAuth();
   const navigate = useNavigate();
+
+  const handleProviderChange = (newProvider: string) => {
+    setProvider(newProvider);
+    if (newProvider === 'openrouter') {
+      setModel(OPENROUTER_MODELS[0].id);
+    } else if (newProvider === 'openai') {
+      setModel('gpt-4o');
+    } else if (newProvider === 'anthropic') {
+      setModel('claude-3-5-sonnet-20240620');
+    } else if (newProvider === 'google') {
+      setModel('gemini-1.5-pro');
+    }
+  };
 
   const handleValidateAndSave = async () => {
     setIsValidating(true);
     setStatus('idle');
     try {
-      // 1. Validate key via backend
       const valResp = await axios.post('http://127.0.0.1:8000/validate-key', {
         provider,
         api_key: apiKey,
@@ -25,7 +55,6 @@ const SetupPage = () => {
       });
 
       if (valResp.data.valid) {
-        // 2. Save config
         await axios.post('http://127.0.0.1:8000/config', {
           provider,
           api_key: apiKey,
@@ -48,90 +77,112 @@ const SetupPage = () => {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-dark-900">
-      <div className="w-full max-w-xl p-10 glass rounded-3xl shadow-2xl border border-white/5">
-        <div className="flex items-center space-x-4 mb-8">
-          <div className="p-3 bg-accent-primary/20 rounded-2xl">
-            <Settings className="w-8 h-8 text-accent-primary" />
-          </div>
+    <AuthLayout currentStep={2}>
+      <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
+        <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-white">LLM Configuration</h2>
-            <p className="text-gray-400 text-sm">Configure your agent's brain</p>
+            <h2 className="text-3xl font-bold text-white tracking-tight">System Initialization</h2>
+            <p className="text-text-secondary text-sm mt-1">Configure your AI backbone to continue</p>
           </div>
+          <button 
+            onClick={() => signOut()}
+            className="p-2 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
+          >
+            <LogOut className="w-5 h-5" />
+          </button>
         </div>
 
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-300">Provider</label>
-              <select
-                className="w-full bg-dark-800 border border-gray-700 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-accent-primary focus:outline-none transition-all"
-                value={provider}
-                onChange={(e) => setProvider(e.target.value)}
-              >
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic</option>
-                <option value="google">Google Gemini</option>
-              </select>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-300">Model Name</label>
-              <input
-                type="text"
-                className="w-full bg-dark-800 border border-gray-700 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-accent-primary focus:outline-none transition-all"
-                placeholder="e.g. gpt-4o"
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <CustomSelect
+              label="Provider"
+              options={PROVIDERS}
+              value={provider}
+              onChange={handleProviderChange}
+            />
+            
+            {provider === 'openrouter' ? (
+              <CustomSelect
+                label="Model Intelligence"
+                options={OPENROUTER_MODELS}
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
+                onChange={setModel}
               />
-            </div>
+            ) : (
+              <div className="space-y-2 group">
+                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block px-1 group-focus-within:text-accent-blue transition-colors">
+                  Model Intelligence
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    className="w-full bg-surface-100 border border-surface-300 rounded-xl px-4 py-3.5 text-white focus:ring-2 focus:ring-accent-blue/50 focus:border-accent-blue/50 focus:outline-none transition-all placeholder-gray-600"
+                    placeholder="e.g. gpt-4o"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                  />
+                  <Cpu className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-gray-300">API Key</label>
-            <input
-              type="password"
-              className="w-full bg-dark-800 border border-gray-700 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-accent-primary focus:outline-none transition-all"
-              placeholder="sk-..."
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-            />
+          <div className="space-y-2 group">
+            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block px-1 group-focus-within:text-accent-blue transition-colors">
+              Secret API Key
+            </label>
+            <div className="relative">
+              <input
+                type="password"
+                className="w-full bg-surface-100 border border-surface-300 rounded-xl px-4 py-3.5 pl-11 text-white focus:ring-2 focus:ring-accent-blue/50 focus:border-accent-blue/50 focus:outline-none transition-all placeholder-gray-600"
+                placeholder="sk-..."
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+              />
+              <Key className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-accent-blue transition-colors" />
+            </div>
           </div>
 
           <div className="pt-4">
             <button
               onClick={handleValidateAndSave}
               disabled={isValidating || !apiKey}
-              className={`w-full py-4 rounded-2xl font-bold text-white transition-all flex items-center justify-center space-x-2 ${
-                status === 'success' 
-                  ? 'bg-green-600' 
-                  : status === 'error'
-                  ? 'bg-red-600'
-                  : 'bg-accent-primary hover:bg-accent-primary/80'
-              } disabled:opacity-50 disabled:cursor-not-allowed`}
+              className={`relative w-full py-4.5 rounded-2xl font-bold text-white transition-all overflow-hidden group active:scale-[0.98] shadow-2xl ${
+                status === 'success' ? 'bg-emerald-600' : status === 'error' ? 'bg-red-600' : ''
+              } disabled:opacity-30 disabled:cursor-not-allowed`}
             >
-              {isValidating ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Validating...</span>
-                </>
-              ) : status === 'success' ? (
-                <>
-                  <CheckCircle className="w-5 h-5" />
-                  <span>Configured!</span>
-                </>
-              ) : status === 'error' ? (
-                <>
-                  <AlertCircle className="w-5 h-5" />
-                  <span>Validation Failed</span>
-                </>
-              ) : (
-                <span>Initialize Agent</span>
+              {status === 'idle' && (
+                <div className="absolute inset-0 bg-premium-btn opacity-90 group-hover:opacity-100 transition-opacity" />
               )}
+              
+              <div className="relative z-10 flex items-center justify-center gap-3">
+                {isValidating ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span className="tracking-wide">Verifying Integrity...</span>
+                  </>
+                ) : status === 'success' ? (
+                  <>
+                    <CheckCircle className="w-5 h-5" />
+                    <span className="tracking-wide">System Online</span>
+                  </>
+                ) : status === 'error' ? (
+                  <>
+                    <AlertCircle className="w-5 h-5" />
+                    <span className="tracking-wide">Validation Failure</span>
+                  </>
+                ) : (
+                  <>
+                    <Zap className="w-4 h-4 fill-current group-hover:animate-pulse" />
+                    <span className="tracking-wide">Connect Agent Core</span>
+                  </>
+                )}
+              </div>
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 };
 

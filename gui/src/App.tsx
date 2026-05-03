@@ -1,19 +1,29 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import SetupPage from './pages/SetupPage';
 import ChatPage from './pages/ChatPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, isConfigured } = useAuth();
+  const { isAuthenticated, isConfigured, loading } = useAuth();
+  const location = useLocation();
 
-  if (!isAuthenticated) {
-    return <Navigate to="/login" />;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-dark-900 text-white font-bold">
+        <div className="animate-pulse">Loading Session...</div>
+      </div>
+    );
   }
 
-  if (!isConfigured) {
-    return <Navigate to="/setup" />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  // Allow access to /setup even if not configured
+  if (!isConfigured && location.pathname !== '/setup') {
+    return <Navigate to="/setup" replace />;
   }
 
   return <>{children}</>;

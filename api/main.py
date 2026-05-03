@@ -81,6 +81,9 @@ async def chat_endpoint(websocket: WebSocket):
         if settings.llm_provider == "openai":
             settings.openai_api_key = stored_key
             settings.openai_model = stored_model or settings.openai_model
+        elif settings.llm_provider == "openrouter":
+            settings.openrouter_api_key = stored_key
+            settings.openrouter_model = stored_model or settings.openrouter_model
         elif settings.llm_provider == "anthropic":
             settings.anthropic_api_key = stored_key
             settings.anthropic_model = stored_model or settings.anthropic_model
