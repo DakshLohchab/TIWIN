@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../tailwind.config.js";
 
 :root {
   color-scheme: dark;
@@ -20,7 +19,7 @@ body {
 
 /* Glassmorphism utility */
 .glass {
-  @apply bg-white bg-opacity-5 backdrop-blur-lg border border-white border-opacity-10;
+  @apply bg-white/5 backdrop-blur-lg border border-white/10;
 }
 
 /* Custom Scrollbar */
